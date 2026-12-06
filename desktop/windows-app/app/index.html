@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallet.dat Scanner</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>🔍 Wallet.dat Scanner</h1>
+  <p>Localiza arquivos <code>wallet.dat</code> nos <strong>teus próprios discos</strong>. Só lista onde o arquivo está — não abre, não descriptografa e não extrai chaves.</p>
+</header>
+<main>
+  <section class="card">
+    <label for="roots">Pastas / discos para escanear (um por linha)</label>
+    <textarea id="roots" rows="3">C:\
+D:\</textarea>
+    <div class="row">
+      <button id="pick">Escolher pasta…</button>
+      <button id="scan" class="primary">▶ Escanear</button>
+      <button id="save" disabled>Salvar CSV</button>
+      <span id="status"></span>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Resultados <span id="count">0</span></h2>
+    <div id="progress"></div>
+    <table>
+      <thead><tr><th>Caminho</th><th>Tamanho</th><th>Modificado em</th></tr></thead>
+      <tbody id="results"><tr><td colspan="3" class="muted">Nenhum arquivo encontrado ainda. Clique em Escanear.</td></tr></tbody>
+    </table>
+  </section>
+</main>
+<script src="js/app.js"></script>
+</body>
+</html>

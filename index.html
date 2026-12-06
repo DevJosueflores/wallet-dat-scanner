@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Wallet.dat Scanner — Localizador local</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#07090b;
+        --bg2:#0b0e11;
+        --panel:#10141a;
+        --panel2:#141a21;
+        --line:#232c36;
+        --line-soft:#1a212a;
+        --text:#eef2f5;
+        --muted:#9aa7b4;
+        --faint:#64707d;
+        --amber:#f7931a;
+        --amber-dark:#c77408;
+        --amber-soft:rgba(247,147,26,.12);
+        --teal:#2dd4bf;
+        --teal-soft:rgba(45,212,191,.10);
+        --red:#f87171;
+        --radius:14px;
+        --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+        --sans:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{
+        font-family:var(--sans);
+        background:
+          linear-gradient(rgba(45,212,191,.035) 1px,transparent 1px),
+          linear-gradient(90deg,rgba(45,212,191,.035) 1px,transparent 1px),
+          radial-gradient(1100px 500px at 85% -10%,rgba(247,147,26,.07),transparent 60%),
+          var(--bg);
+        background-size:44px 44px,44px 44px,auto,auto;
+        color:var(--text);
+        min-height:100vh;
+        -webkit-font-smoothing:antialiased;
+      }
+      button,[role="button"],select,input,textarea{min-height:44px}
+      button{font-family:var(--sans);cursor:pointer}
+      :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+      .wrap{max-width:1240px;margin:0 auto;padding:20px 18px 56px}
+
+      /* ---------- top status strip ---------- */
+      .topbar{
+        display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+        padding:14px 18px;border:1px solid var(--line);border-radius:var(--radius);
+        background:linear-gradient(180deg,var(--panel2),var(--panel));
+      }
+      .coin{
+        width:46px;height:46px;border-radius:50%;flex:0 0 auto;
+        background:var(--amber);color:#1a1206;
+        display:flex;align-items:center;justify-content:center;
+        font-family:var(--mono);font-weight:700;font-size:24px;
+        box-shadow:0 0 0 4px var(--amber-soft),0 8px 22px rgba(247,147,26,.25);
+      }
+      .topbar h1{font-size:21px;line-height:1.15;margin:0;font-weight:800;letter-spacing:-.02em}
+      .topbar h1 span{color:var(--amber)}
+      .topbar .sub{color:var(--muted);font-size:13px;margin:2px 0 0;font-weight:500}
+      .top-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+      .status-pill{
+        display:inline-flex;align-items:center;gap:8px;
+        border:1px solid var(--line);background:var(--bg2);
+        padding:9px 14px;border-radius:999px;font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+      }
+      .dot{width:9px;height:9px;border-radius:50%;background:var(--teal);flex:0 0 auto}
+      .dot.idle{background:var(--faint)}
+      .dot.scan{background:var(--amber);animation:pulse 1s ease-in-out infinite}
+      .dot.done{background:var(--teal)}
+      @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(247,147,26,.5)}50%{box-shadow:0 0 0 6px rgba(247,147,26,0)}}
+      .mode-badge{
+        display:none;border:1px dashed var(--amber);color:var(--amber);
+        padding:9px 14px;border-radius:999px;font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+      }
+      .mode-badge.on{display:inline-flex}
+
+      /* ---------- warning ---------- */
+      .warn{
+        margin-top:14px;display:flex;gap:12px;align-items:flex-start;
+        border:1px solid rgba(247,147,26,.45);background:var(--amber-soft);
+        border-radius:var(--radius);padding:14px 16px;
+      }
+      .warn svg{flex:0 0 auto;margin-top:1px}
+      .warn p{margin:0;font-size:14px;line-height:1.55;color:#f5d9ae}
+      .warn p strong{color:#ffd9a0}
+      .warn p b{color:#fff}
+
+      /* ---------- layout ---------- */
+      .layout{display:grid;grid-template-columns:400px 1fr;gap:16px;margin-top:16px;align-items:start}
+      @media (max-width:920px){.layout{grid-template-columns:1fr}}
+
+      .card{
+        border:1px solid var(--line);border-radius:var(--radius);
+        background:linear-gradient(180deg,var(--panel2),var(--panel));
+        padding:20px;
+      }
+      .card h2{
+        margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);
+        display:flex;align-items:center;gap:8px;
+      }
+      .card h2::after{content:"";flex:1;height:1px;background:var(--line-soft)}
+      .card .hint{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 14px}
+
+      label.flabel{display:block;font-size:13px;font-weight:700;margin:16px 0 8px}
+      label.flabel:first-of-type{margin-top:6px}
+      textarea{
+        width:100%;resize:vertical;min-height:96px;
+        background:var(--bg2);border:1px solid var(--line);border-radius:10px;
+        color:var(--text);font-family:var(--mono);font-size:13.5px;line-height:1.7;
+        padding:12px 14px;
+      }
+      textarea::placeholder{color:var(--faint)}
+      .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+      .chip{
+        min-height:36px;padding:6px 14px;border-radius:999px;
+        border:1px solid var(--line);background:var(--bg2);color:var(--muted);
+        font-family:var(--mono);font-size:12.5px;font-weight:600;
+      }
+      .chip:hover{border-color:var(--amber);color:var(--amber)}
+      .chip.added{border-color:var(--teal);color:var(--teal)}
+
+      .folder-box{
+        margin-top:6px;border:1px dashed #334052;border-radius:10px;background:var(--bg2);
+        padding:14px;text-align:center;
+      }
+      .folder-box .fname{font-family:var(--mono);font-size:12.5px;color:var(--teal);word-break:break-all;margin-top:8px;min-height:18px}
+      .folder-box .fcount{font-size:12px;color:var(--faint);margin-top:2px}
+
+      .btn{
+        display:inline-flex;align-items:center;justify-content:center;gap:9px;
+        border-radius:10px;border:1px solid var(--line);
+        background:var(--panel2);color:var(--text);
+        font-size:14.5px;font-weight:700;padding:11px 18px;min-height:48px;
+        transition:transform .08s ease,background .15s ease,border-color .15s ease;
+      }
+      .btn:active{transform:translateY(1px)}
+      .btn:disabled{opacity:.42;cursor:not-allowed}
+      .btn svg{flex:0 0 auto}
+      .btn-scan{
+        width:100%;margin-top:20px;min-height:56px;font-size:16.5px;font-weight:800;letter-spacing:.01em;
+        background:var(--amber);border-color:var(--amber-dark);color:#1c1305;
+        box-shadow:0 10px 26px rgba(247,147,26,.28);
+      }
+      .btn-scan:hover:not(:disabled){background:#ffa02e}
+      .btn-ghost{width:100%;margin-top:10px}
+      .btn-row{display:flex;gap:10px;margin-top:10px}
+      .btn-row .btn{flex:1}
+      .btn-teal{border-color:rgba(45,212,191,.5);color:var(--teal);background:var(--teal-soft)}
+      .btn-teal:hover:not(:disabled){border-color:var(--teal)}
+
+      .target-name{
+        display:flex;align-items:center;gap:10px;margin-top:18px;
+        border:1px solid var(--line-soft);border-radius:10px;background:var(--bg2);padding:11px 14px;
+      }
+      .target-name .tlabel{font-size:12px;color:var(--faint);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+      .target-name .tvalue{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--amber);margin-left:auto}
+
+      /* ---------- right column ---------- */
+      .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+      @media (max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+      .stat{
+        border:1px solid var(--line);border-radius:var(--radius);
+        background:linear-gradient(180deg,var(--panel2),var(--panel));
+        padding:16px 16px 13px;
+      }
+      .stat .num{font-family:var(--mono);font-size:27px;font-weight:700;line-height:1;letter-spacing:-.02em}
+      .stat .num.amber{color:var(--amber)}
+      .stat .lbl{margin-top:8px;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+
+      .progress-card{margin-top:16px}
+      .progress-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+      .progress-pct{font-family:var(--mono);font-size:40px;font-weight:700;line-height:1;color:var(--text)}
+      .progress-state{font-size:14px;font-weight:700;color:var(--muted)}
+      .progress-state .eta{color:var(--faint);font-weight:600}
+      .bar{
+        margin-top:14px;height:14px;border-radius:999px;background:var(--bg2);
+        border:1px solid var(--line);overflow:hidden;position:relative;
+      }
+      .bar-fill{
+        height:100%;width:0%;border-radius:999px;
+        background:repeating-linear-gradient(45deg,var(--amber) 0 14px,#e8890c 14px 28px);
+        transition:width .25s ease;
+      }
+      .bar-fill.anim{background-size:40px 40px;animation:slide 1s linear infinite}
+      @keyframes slide{from{background-position:0 0}to{background-position:40px 0}}
+      .now-scanning{
+        margin-top:12px;font-family:var(--mono);font-size:12.5px;color:var(--teal);
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:19px;
+      }
+      .now-scanning .pre{color:var(--faint)}
+
+      .console{
+        margin-top:14px;background:#05070a;border:1px solid var(--line-soft);border-radius:10px;
+        font-family:var(--mono);font-size:12px;line-height:1.75;color:#8fa3b8;
+        padding:12px 14px;height:168px;overflow-y:auto;
+      }
+      .console .t{color:#4b5a6a}
+      .console .ok{color:var(--teal)}
+      .console .hit{color:var(--amber);font-weight:700}
+      .console .err{color:var(--red)}
+      .console div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+      /* ---------- results ---------- */
+      .results-card{margin-top:16px;padding:0;overflow:hidden}
+      .results-head{
+        display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 20px 14px;
+      }
+      .results-head h2{margin:0;font-size:16px;font-weight:800;letter-spacing:-.01em;text-transform:none;color:var(--text)}
+      .results-head h2::after{display:none}
+      .count-badge{
+        font-family:var(--mono);font-size:12px;font-weight:700;color:var(--amber);
+        border:1px solid rgba(247,147,26,.5);background:var(--amber-soft);
+        padding:4px 10px;border-radius:999px;
+      }
+      .results-head .spacer{flex:1}
+      .btn-csv{min-height:44px;padding:9px 16px;font-size:13.5px}
+      .btn-clear{min-height:44px;padding:9px 14px;font-size:13.5px;color:var(--muted)}
+
+      .thead,.trow{
+        display:grid;grid-template-columns:44px 1fr 110px 170px;gap:14px;align-items:center;
+        padding:11px 20px;
+      }
+      .thead{
+        border-top:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);
+        font-size:11px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);
+        background:rgba(255,255,255,.015);
+      }
+      .trow{border-bottom:1px solid var(--line-soft)}
+      .trow:last-child{border-bottom:none}
+      .trow:hover{background:rgba(247,147,26,.04)}
+      .trow .idx{font-family:var(--mono);font-size:12px;color:var(--faint)}
+      .trow .path{font-family:var(--mono);font-size:13px;color:var(--text);word-break:break-all;line-height:1.45}
+      .trow .path .demo-tag{
+        display:inline-block;margin-left:8px;font-family:var(--sans);font-size:10.5px;font-weight:800;letter-spacing:.06em;
+        color:var(--amber);border:1px solid rgba(247,147,26,.55);border-radius:5px;padding:1px 6px;vertical-align:1px;text-transform:uppercase;
+      }
+      .trow .size{font-family:var(--mono);font-size:13px;color:var(--teal);white-space:nowrap}
+      .trow .date{font-family:var(--mono);font-size:12.5px;color:var(--muted);white-space:nowrap}
+      @media (max-width:640px){
+        .thead{display:none}
+        .trow{grid-template-columns:1fr;gap:5px;padding:14px 20px}
+        .trow .idx{display:none}
+        .trow .size::before{content:"Tamanho: ";color:var(--faint);font-size:11px}
+        .trow .date::before{content:"Modificado: ";color:var(--faint);font-size:11px}
+      }
+      .empty{
+        padding:44px 24px 50px;text-align:center;color:var(--faint);
+      }
+      .empty .ring{
+        width:64px;height:64px;margin:0 auto 14px;border-radius:50%;
+        border:2px dashed #2c3745;display:flex;align-items:center;justify-content:center;color:#3d4a59;
+      }
+      .empty p{margin:0;font-size:14px;line-height:1.6}
+      .empty p strong{color:var(--muted)}
+
+      /* ---------- steps ---------- */
+      .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+      @media (max-width:760px){.steps{grid-template-columns:1fr}}
+      .step{
+        border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);
+        padding:16px 18px;display:flex;gap:13px;align-items:flex-start;
+      }
+      .step .n{
+        font-family:var(--mono);font-weight:700;font-size:14px;color:var(--amber);
+        border:1px solid rgba(247,147,26,.5);border-radius:8px;padding:5px 9px;flex:0 0 auto;
+      }
+      .step h3{margin:1px 0 4px;font-size:14.5px;font-weight:800}
+      .step p{margin:0;font-size:13px;line-height:1.55;color:var(--muted)}
+
+      footer{margin-top:22px;text-align:center;color:var(--faint);font-size:12.5px;line-height:1.7;padding:0 8px}
+      footer .mono{font-family:var(--mono)}
+
+      .toast{
+        position:fixed;left:50%;bottom:22px;transform:translate(-50%,80px);
+        background:#0e2a25;border:1px solid var(--teal);color:#c9f5ee;
+        font-size:14px;font-weight:700;padding:13px 20px;border-radius:12px;
+        box-shadow:0 14px 40px rgba(0,0,0,.5);transition:transform .3s ease;z-index:50;
+        max-width:calc(100vw - 32px);text-align:center;
+      }
+      .toast.on{transform:translate(-50%,0)}
+
+      @media (prefers-reduced-motion:reduce){
+        .bar-fill.anim,.dot.scan{animation:none}
+        *{transition:none!important}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <!-- ======= TOP ======= -->
+      <header class="topbar">
+        <div class="coin" aria-hidden="true">₿</div>
+        <div>
+          <h1>Wallet.dat <span>Scanner</span></h1>
+          <p class="sub">Localizador local de carteiras Bitcoin nos seus próprios discos</p>
+        </div>
+        <div class="top-right">
+          <span class="mode-badge" id="modeBadge">Modo demonstração</span>
+          <span class="status-pill"><span class="dot idle" id="statusDot"></span><span id="statusText">Pronto</span></span>
+        </div>
+      </header>
+
+      <!-- ======= WARNING ======= -->
+      <div class="warn" role="note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z" stroke="#f7931a" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.5v4.5" stroke="#f7931a" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#f7931a"/></svg>
+        <p><strong>Uso local e legítimo:</strong> esta ferramenta <b>só localiza</b> arquivos <b>wallet.dat seus</b>, no seu próprio computador. Ela <b>não abre</b> o arquivo, <b>não descriptografa</b>, <b>não faz brute force</b> e <b>não extrai chave privada</b> de ninguém. Nada sai da sua máquina.</p>
+      </div>
+
+      <div class="layout">
+        <!-- ======= CONTROLS ======= -->
+        <section class="card" aria-label="Configuração da varredura">
+          <h2>Onde procurar</h2>
+          <p class="hint">Digite os discos e pastas que você quer varrer — um por linha. No programa de computador, a busca percorre esses caminhos direto no disco.</p>
+
+          <label class="flabel" for="pathsInput">Discos e pastas</label>
+          <textarea id="pathsInput" spellcheck="false">C:\
+D:\
+C:\Users\Josué\Documents</textarea>
+          <div class="chips" aria-label="Atalhos de disco">
+            <button type="button" class="chip" data-path="C:\">+ C:\</button>
+            <button type="button" class="chip" data-path="D:\">+ D:\</button>
+            <button type="button" class="chip" data-path="E:\">+ E:\</button>
+            <button type="button" class="chip" data-path="C:\Users">+ C:\Users</button>
+          </div>
+
+          <label class="flabel">Ou escolha uma pasta aqui no navegador</label>
+          <div class="folder-box">
+            <button type="button" class="btn" id="pickFolderBtn">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+              Escolher pasta…
+            </button>
+            <div class="fname" id="pickedName">Nenhuma pasta selecionada</div>
+            <div class="fcount" id="pickedCount">A varredura real roda sobre a pasta escolhida.</div>
+          </div>
+          <input type="file" id="folderInput" webkitdirectory directory multiple hidden />
+
+          <div class="target-name">
+            <span class="tlabel">Arquivo alvo</span>
+            <span class="tvalue">wallet.dat</span>
+          </div>
+
+          <button type="button" class="btn btn-scan" id="scanBtn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2.2"/><path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            Escanear agora
+          </button>
+          <div class="btn-row">
+            <button type="button" class="btn" id="stopBtn" disabled>Parar</button>
+            <button type="button" class="btn" id="demoBtn">Ver demonstração</button>
+          </div>
+          <button type="button" class="btn btn-ghost" id="clearBtn">Limpar resultados</button>
+        </section>
+
+        <!-- ======= RIGHT ======= -->
+        <div>
+          <div class="stats" aria-label="Estatísticas da varredura">
+            <div class="stat"><div class="num" id="statFiles">0</div><div class="lbl">Arquivos verificados</div></div>
+            <div class="stat"><div class="num" id="statFolders">0</div><div class="lbl">Pastas percorridas</div></div>
+            <div class="stat"><div class="num amber" id="statFound">0</div><div class="lbl">Wallet.dat encontrados</div></div>
+            <div class="stat"><div class="num" id="statTime">0:00</div><div class="lbl">Tempo decorrido</div></div>
+          </div>
+
+          <section class="card progress-card" aria-label="Progresso da varredura">
+            <div class="progress-head">
+              <div class="progress-pct" id="pct">0%</div>
+              <div class="progress-state"><span id="stateText">Aguardando início</span> <span class="eta" id="etaText"></span></div>
+            </div>
+            <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barWrap"><div class="bar-fill" id="barFill"></div></div>
+            <div class="now-scanning" id="nowScanning"><span class="pre">›</span> nenhum arquivo em análise</div>
+            <div class="console" id="console" aria-label="Registro da varredura" aria-live="polite"></div>
+          </section>
+
+          <section class="card results-card" aria-label="Resultados">
+            <div class="results-head">
+              <h2>Resultados</h2>
+              <span class="count-badge" id="countBadge">0 encontrados</span>
+              <span class="spacer"></span>
+              <button type="button" class="btn btn-teal btn-csv" id="csvBtn" disabled>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 19h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                Salvar CSV
+              </button>
+            </div>
+            <div class="thead" aria-hidden="true"><span>#</span><span>Caminho do arquivo</span><span>Tamanho</span><span>Última modificação</span></div>
+            <div id="resultsBody">
+              <div class="empty" id="emptyState">
+                <div class="ring">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </div>
+                <p><strong>Nenhum wallet.dat localizado ainda.</strong><br />Escolha uma pasta ou inicie a varredura para ver os resultados aqui, com caminho, tamanho e data.</p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ======= STEPS ======= -->
+      <div class="steps">
+        <div class="step"><span class="n">01</span><div><h3>Escolha onde procurar</h3><p>Digite os discos e pastas ou selecione uma pasta. A busca olha todas as subpastas procurando exatamente o nome <span style="font-family:var(--mono)">wallet.dat</span>.</p></div></div>
+        <div class="step"><span class="n">02</span><div><h3>Acompanhe em tempo real</h3><p>O painel mostra o progresso, o arquivo sendo verificado no momento e cada resultado assim que ele aparece na lista.</p></div></div>
+        <div class="step"><span class="n">03</span><div><h3>Salve a lista em CSV</h3><p>Exporte caminho, tamanho e data de tudo que foi encontrado, para guardar ou abrir numa planilha quando quiser.</p></div></div>
+      </div>
+
+      <footer>
+        Scanner local de <span class="mono">wallet.dat</span> — roda 100% no seu computador, sem enviar nada para a internet.<br />
+        Ele apenas localiza o arquivo: abrir, descriptografar ou recuperar uma carteira exige o programa oficial e a sua própria senha.
+      </footer>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      (function(){
+        "use strict";
+        var $ = function(id){ return document.getElementById(id); };
+        var pathsInput=$("pathsInput"), pickBtn=$("pickFolderBtn"), folderInput=$("folderInput"),
+            pickedName=$("pickedName"), pickedCount=$("pickedCount"),
+            scanBtn=$("scanBtn"), stopBtn=$("stopBtn"), demoBtn=$("demoBtn"), clearBtn=$("clearBtn"),
+            csvBtn=$("csvBtn"), statFiles=$("statFiles"), statFolders=$("statFolders"),
+            statFound=$("statFound"), statTime=$("statTime"), pctEl=$("pct"), stateText=$("stateText"),
+            etaText=$("etaText"), barFill=$("barFill"), barWrap=$("barWrap"),
+            nowScanning=$("nowScanning"), consoleEl=$("console"), resultsBody=$("resultsBody"),
+            countBadge=$("countBadge"), statusDot=$("statusDot"), statusText=$("statusText"),
+            modeBadge=$("modeBadge"), toast=$("toast");
+
+        var selectedFiles=null;      // FileList (real folder scan)
+        var results=[];              // {path,size,date,demo}
+        var scanning=false, stopRequested=false;
+        var timerInt=null, startStamp=0;
+        var fmtNum=new Intl.NumberFormat("pt-BR");
+        var fmtDate=new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric"});
+        var fmtTime=new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",minute:"2-digit"});
+
+        function pad(n){ return (n<10?"0":"")+n; }
+        function clock(){ var d=new Date(); return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds()); }
+        function fmtSize(b){
+          if(b==null||isNaN(b)) return "—";
+          if(b<1024) return b+" B";
+          if(b<1024*1024) return (b/1024).toFixed(1).replace(".",",")+" KB";
+          if(b<1024*1024*1024) return (b/1024/1024).toFixed(2).replace(".",",")+" MB";
+          return (b/1024/1024/1024).toFixed(2).replace(".",",")+" GB";
+        }
+        function fmtDateFull(ts){
+          var d=new Date(ts);
+          return fmtDate.format(d)+" · "+fmtTime.format(d);
+        }
+        function log(msg, cls){
+          var div=document.createElement("div");
+          var t=document.createElement("span"); t.className="t"; t.textContent="["+clock()+"] ";
+          var s=document.createElement("span"); if(cls) s.className=cls; s.textContent=msg;
+          div.appendChild(t); div.appendChild(s);
+          consoleEl.appendChild(div);
+          while(consoleEl.children.length>140) consoleEl.removeChild(consoleEl.firstChild);
+          consoleEl.scrollTop=consoleEl.scrollHeight;
+        }
+        function showToast(msg){
+          toast.textContent=msg; toast.classList.add("on");
+          setTimeout(function(){ toast.classList.remove("on"); },3200);
+        }
+        function setStatus(mode,text){
+          statusDot.className="dot "+mode; statusText.textContent=text;
+        }
+        function setProgress(p, current){
+          var v=Math.max(0,Math.min(100,Math.round(p)));
+          pctEl.textContent=v+"%";
+          barFill.style.width=v+"%";
+          barWrap.setAttribute("aria-valuenow",v);
+          if(current!=null) nowScanning.innerHTML='<span class="pre">›</span> '+escapeHtml(current);
+        }
+        function escapeHtml(s){
+          return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});
+        }
+        function startTimer(){
+          startStamp=Date.now();
+          statTime.textContent="0:00";
+          clearInterval(timerInt);
+          timerInt=setInterval(function(){
+            var s=Math.floor((Date.now()-startStamp)/1000);
+            statTime.textContent=Math.floor(s/60)+":"+pad(s%60);
+          },500);
+        }
+        function stopTimer(){ clearInterval(timerInt); }
+
+        function renderResults(){
+          countBadge.textContent=results.length+(results.length===1?" encontrado":" encontrados");
+          statFound.textContent=results.length;
+          csvBtn.disabled=results.length===0;
+          if(results.length===0){
+            resultsBody.innerHTML="";
+            var empty=document.createElement("div"); empty.className="empty";
+            empty.innerHTML='<div class="ring"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><p><strong>Nenhum wallet.dat localizado ainda.</strong><br />Escolha uma pasta ou inicie a varredura para ver os resultados aqui, com caminho, tamanho e data.</p>';
+            resultsBody.appendChild(empty);
+            return;
+          }
+          resultsBody.innerHTML="";
+          results.forEach(function(r,i){
+            var row=document.createElement("div"); row.className="trow";
+            var idx=document.createElement("span"); idx.className="idx"; idx.textContent=pad(i+1);
+            var p=document.createElement("span"); p.className="path"; p.textContent=r.path;
+            if(r.demo){ var tag=document.createElement("span"); tag.className="demo-tag"; tag.textContent="exemplo"; p.appendChild(tag); }
+            var sz=document.createElement("span"); sz.className="size"; sz.textContent=fmtSize(r.size);
+            var dt=document.createElement("span"); dt.className="date"; dt.textContent=fmtDateFull(r.date);
+            row.appendChild(idx); row.appendChild(p); row.appendChild(sz); row.appendChild(dt);
+            resultsBody.appendChild(row);
+          });
+        }
+
+        function setScanningUI(on){
+          scanning=on;
+          scanBtn.disabled=on; demoBtn.disabled=on; stopBtn.disabled=!on;
+          pickBtn.disabled=on; pathsInput.disabled=on;
+          barFill.classList.toggle("anim",on);
+        }
+
+        function finishScan(found, total, interrupted){
+          setScanningUI(false); stopTimer();
+          setProgress(100);
+          if(interrupted){
+            setStatus("idle","Interrompido"); stateText.textContent="Varredura interrompida por você";
+            log("Varredura interrompida. "+fmtNum.format(total)+" arquivos verificados, "+found+" encontrado(s).","err");
+          }else{
+            setStatus("done","Concluído"); stateText.textContent="Varredura concluída";
+            nowScanning.innerHTML='<span class="pre">›</span> varredura finalizada — nenhum arquivo em análise';
+            log("Concluído: "+fmtNum.format(total)+" arquivos verificados, "+found+" wallet.dat encontrado(s).","ok");
+            showToast(found>0 ? found+" wallet.dat localizado(s). Lista pronta para salvar em CSV." : "Varredura concluída. Nenhum wallet.dat encontrado.");
+          }
+          etaText.textContent="";
+          renderResults();
+        }
+
+        /* ---------- real folder scan ---------- */
+        function runRealScan(){
+          var files=Array.prototype.slice.call(selectedFiles);
+          var total=files.length;
+          var folders={};
+          var found=0, i=0;
+          stopRequested=false;
+          setStatus("scan","Varrendo"); stateText.textContent="Varrendo a pasta selecionada…";
+          startTimer(); setScanningUI(true);
+          log("Iniciando varredura real em "+total+" arquivos da pasta selecionada…");
+          function step(){
+            if(stopRequested){ finishScan(found,i,true); return; }
+            var chunkEnd=Math.min(total,i+160);
+            for(;i<chunkEnd;i++){
+              var f=files[i];
+              var rel=f.webkitRelativePath||f.name;
+              var dir=rel.substring(0,rel.lastIndexOf("/"));
+              if(dir) folders[dir]=true;
+              if(f.name.toLowerCase()==="wallet.dat"){
+                found++;
+                results.push({path:rel.replace(/\//g,"\\"),size:f.size,date:f.lastModified,demo:false});
+                log("ENCONTRADO: "+rel,"hit");
+                renderResults();
+              }
+              if(i%40===0) nowScanning.innerHTML='<span class="pre">›</span> '+escapeHtml(rel.replace(/\//g,"\\"));
+            }
+            statFiles.textContent=fmtNum.format(i);
+            statFolders.textContent=fmtNum.format(Object.keys(folders).length);
+            var p=total? (i/total*100):100;
+            setProgress(p);
+            if(startStamp){
+              var el=(Date.now()-startStamp)/1000;
+              if(p>2&&p<100){ var rest=Math.round(el*(100-p)/p); etaText.textContent="· faltam ~"+(rest<60?rest+"s":Math.floor(rest/60)+"min "+pad(rest%60)+"s"); }
+            }
+            if(i<total){ setTimeout(step,30); }
+            else{ statFolders.textContent=fmtNum.format(Object.keys(folders).length); finishScan(found,total,false); }
+          }
+          step();
+        }
+
+        /* ---------- demo scan (simulated, clearly labeled) ---------- */
+        var DEMO_TREE=[
+          {root:"C:\\", folders:["Windows\\System32","Program Files\\Bitcoin","Users\\Josué\\AppData\\Roaming\\Bitcoin","Users\\Josué\\Documents","Users\\Josué\\Downloads"], files:2480},
+          {root:"D:\\", folders:["Backups\\Carteiras","Backups\\HD antigo","Jogos","Filmes","Documentos"], files:1730},
+          {root:"C:\\Users\\Josué\\Documents", folders:["Projetos","Planilhas","Fotos 2024"], files:420}
+        ];
+        var DEMO_HITS=[
+          {at:0.34, path:"C:\\Users\\Josué\\AppData\\Roaming\\Bitcoin\\wallet.dat", size:151552, date:new Date(2023,4,18,21,42).getTime()},
+          {at:0.71, path:"D:\\Backups\\Carteiras\\wallet.dat", size:98304, date:new Date(2021,10,2,14,7).getTime()},
+          {at:0.93, path:"D:\\Backups\\HD antigo\\Bitcoin\\wallet.dat", size:212992, date:new Date(2019,1,27,9,15).getTime()}
+        ];
+        function runDemoScan(){
+          var roots=getRoots();
+          var totalFiles=4630, totalSteps=90, stepIdx=0, found=0;
+          var hitIdx=0;
+          stopRequested=false;
+          modeBadge.classList.add("on");
+          setStatus("scan","Varrendo"); stateText.textContent="Demonstração da varredura em andamento…";
+          startTimer(); setScanningUI(true);
+          log("DEMONSTRAÇÃO: simulando a varredura em "+roots.join(", ")+" (o navegador não lê discos digitados — escolha uma pasta para a busca real).");
+          var iv=setInterval(function(){
+            if(stopRequested){ clearInterval(iv); finishScan(found,Math.round(totalFiles*stepIdx/totalSteps),true); return; }
+            stepIdx++;
+            var p=stepIdx/totalSteps*100;
+            var tree=DEMO_TREE[Math.min(DEMO_TREE.length-1,Math.floor(p/100*DEMO_TREE.length))];
+            var folder=tree.folders[Math.floor(Math.random()*tree.folders.length)];
+            var fakeFile=tree.root+folder+"\\arquivo_"+Math.floor(Math.random()*9000+1000)+".tmp";
+            setProgress(p,fakeFile);
+            statFiles.textContent=fmtNum.format(Math.round(totalFiles*p/100));
+            statFolders.textContent=fmtNum.format(Math.round(214*p/100));
+            var el=(Date.now()-startStamp)/1000;
+            if(p>2&&p<100){ var rest=Math.round(el*(100-p)/p); etaText.textContent="· faltam ~"+rest+"s"; }
+            if(stepIdx%9===0) log("Percorrendo "+tree.root+folder+" …");
+            while(hitIdx<DEMO_HITS.length && p>=DEMO_HITS[hitIdx].at*100){
+              var h=DEMO_HITS[hitIdx]; hitIdx++; found++;
+              results.push({path:h.path,size:h.size,date:h.date,demo:true});
+              log("ENCONTRADO (exemplo): "+h.path,"hit");
+              renderResults();
+            }
+            if(stepIdx>=totalSteps){
+              clearInterval(iv);
+              statFiles.textContent=fmtNum.format(totalFiles);
+              statFolders.textContent="214";
+              finishScan(found,totalFiles,false);
+              log("Demonstração concluída. Para buscar de verdade, use “Escolher pasta…” e depois “Escanear agora”.","ok");
+            }
+          },110);
+        }
+
+        function getRoots(){
+          var lines=pathsInput.value.split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean);
+          return lines.length?lines:["C:\\"];
+        }
+
+        /* ---------- events ---------- */
+        document.querySelectorAll(".chip").forEach(function(chip){
+          chip.addEventListener("click",function(){
+            var p=chip.getAttribute("data-path");
+            var lines=getRoots();
+            if(lines.indexOf(p)===-1){ lines.push(p); pathsInput.value=lines.join("\n"); chip.classList.add("added"); }
+          });
+        });
+
+        pickBtn.addEventListener("click",function(){ folderInput.click(); });
+        folderInput.addEventListener("change",function(){
+          if(folderInput.files && folderInput.files.length){
+            selectedFiles=folderInput.files;
+            var first=folderInput.files[0].webkitRelativePath||"";
+            var rootName=first.split("/")[0]||"pasta";
+            pickedName.textContent=rootName;
+            pickedCount.textContent=fmtNum.format(folderInput.files.length)+" arquivos prontos para varrer nesta pasta.";
+            modeBadge.classList.remove("on");
+            log("Pasta selecionada: "+rootName+" ("+fmtNum.format(folderInput.files.length)+" arquivos). Clique em “Escanear agora”.","ok");
+          }
+        });
+
+        scanBtn.addEventListener("click",function(){
+          if(scanning) return;
+          results=[]; renderResults();
+          consoleEl.innerHTML="";
+          statFiles.textContent="0"; statFolders.textContent="0"; setProgress(0);
+          if(selectedFiles && selectedFiles.length){ runRealScan(); }
+          else{
+            log("Nenhuma pasta foi escolhida no navegador, então vou mostrar a demonstração da interface.","err");
+            runDemoScan();
+          }
+        });
+        demoBtn.addEventListener("click",function(){
+          if(scanning) return;
+          results=[]; renderResults();
+          consoleEl.innerHTML="";
+          statFiles.textContent="0"; statFolders.textContent="0"; setProgress(0);
+          runDemoScan();
+        });
+        stopBtn.addEventListener("click",function(){ stopRequested=true; });
+        clearBtn.addEventListener("click",function(){
+          if(scanning) return;
+          results=[]; selectedFiles=null; folderInput.value="";
+          pickedName.textContent="Nenhuma pasta selecionada";
+          pickedCount.textContent="A varredura real roda sobre a pasta escolhida.";
+          modeBadge.classList.remove("on");
+          statFiles.textContent="0"; statFolders.textContent="0"; statTime.textContent="0:00";
+          setProgress(0); stateText.textContent="Aguardando início"; etaText.textContent="";
+          nowScanning.innerHTML='<span class="pre">›</span> nenhum arquivo em análise';
+          consoleEl.innerHTML=""; setStatus("idle","Pronto");
+          renderResults();
+          log("Tudo limpo. Pronto para uma nova varredura.");
+        });
+
+        csvBtn.addEventListener("click",function(){
+          if(!results.length) return;
+          var rows=[["caminho","tamanho_bytes","tamanho","ultima_modificacao"]];
+          results.forEach(function(r){
+            rows.push([r.path, r.size, fmtSize(r.size), fmtDateFull(r.date)]);
+          });
+          var csv=rows.map(function(row){
+            return row.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(";");
+          }).join("\r\n");
+          var blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+          var url=URL.createObjectURL(blob);
+          var a=document.createElement("a");
+          var anyDemo=results.some(function(r){return r.demo;});
+          a.href=url; a.download=anyDemo?"wallet-dat-resultados-demo.csv":"wallet-dat-resultados.csv";
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(function(){ URL.revokeObjectURL(url); },1500);
+          showToast("CSV salvo com "+results.length+" resultado(s).");
+          log("Lista exportada em CSV ("+results.length+" linha(s)).","ok");
+        });
+
+        log("Scanner pronto. Escolha uma pasta para a varredura real ou toque em “Ver demonstração” para ver o painel funcionando.");
+        renderResults();
+      })();
+    </script>
+  </body>
+</html>
